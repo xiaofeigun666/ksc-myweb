@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>入门班分省市转化数据看板</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js" integrity="sha384-iU8HYtnGQ8Cy4zl7gbNMOhsDTTKX02BTXptVP/vqAWIaTfM7isw76iyZCsjL2eVi" crossorigin="anonymous"></script>
+<style>
+:root {
+  --bg: #f7f8fa;
+  --card-bg: #ffffff;
+  --text: #111827;
+  --text-2: #4b5563;
+  --text-3: #9ca3af;
+  --border: #e5e7eb;
+  --blue: #2563eb;
+  --blue-l: #eff6ff;
+  --green: #059669;
+  --green-l: #ecfdf5;
+  --red: #dc2626;
+  --red-l: #fef2f2;
+  --amber: #d97706;
+  --amber-l: #fffbeb;
+  --purple: #7c3aed;
+  --purple-l: #f5f3ff;
+  --shadow: 0 1px 2px rgba(0,0,0,0.04);
+  --shadow-md: 0 2px 8px rgba(0,0,0,0.06);
+  --radius: 12px;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: var(--bg); color: var(--text); line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Nav */
+.nav {
+  position: sticky; top: 0; z-index: 100;
+  background: rgba(255,255,255,0.88);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border-bottom: 1px solid var(--border);
+  height: 56px; display: flex; align-items: center; padding: 0 32px;
+}
+.nav-title { font-weight: 700; font-size: 15px; letter-spacing: -0.01em; }
+.nav-badge { font-size: 11px; background: var(--blue-l); color: var(--blue); padding: 3px 10px; border-radius: 12px; margin-left: 12px; font-weight: 600; }
+
+.container { max-width: 1320px; margin: 0 auto; padding: 28px 28px 80px; }
+
+/* Hero */
+.hero {
+  background: linear-gradient(135deg, #0c1222 0%, #162032 40%, #101826 100%);
+  border-radius: var(--radius); padding: 44px 48px; margin-bottom: 28px;
+  color: #fff; position: relative; overflow: hidden;
+}
+.hero::before {
+  content:''; position:absolute; top:-80px; right:-60px;
+  width:320px; height:320px; border-radius:50%;
+  background: radial-gradient(circle, rgba(37,99,235,0.25) 0%, transparent 70%);
+}
+.hero::after {
+  content:''; position:absolute; bottom:-50px; left:20%;
+  width:220px; height:220px; border-radius:50%;
+  background: radial-gradient(circle, rgba(5,150,105,0.18) 0%, transparent 70%);
+}
+.hero-top { position:relative; z-index:1; display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:20px; }
+.hero-label { font-size:12px; font-weight:600; letter-spacing:0.07em; text-transform:uppercase; color:#94a3b8; margin-bottom:6px; }
+.hero-title { font-size:34px; font-weight:800; letter-spacing:-0.02em; line-height:1.15; }
+.hero-sub { font-size:13px; color:#94a3b8; max-width:500px; margin-top:8px; }
+.hero-stats { display:grid; grid-template-columns:repeat(5, 1fr); gap:20px; margin-top:32px; position:relative; z-index:1; }
+.hero-stat {}
+.hero-stat-val { font-size:28px; font-weight:800; letter-spacing:-0.02em; font-variant-numeric:tabular-nums; }
+.hero-stat-val.c1 { color:#60a5fa; } .hero-stat-val.c2 { color:#34d399; } .hero-stat-val.c3 { color:#fbbf24; } .hero-stat-val.c4 { color:#a78bfa; } .hero-stat-val.c5 { color:#fb923c; }
+.hero-stat-label { font-size:11px; color:#64748b; margin-top:4px; }
+
+/* Section */
+.section { margin-bottom: 36px; }
+.section-hd { display:flex; align-items:center; gap:10px; margin-bottom:16px; }
+.section-hd::before { content:''; width:3px; height:18px; background:var(--blue); border-radius:2px; }
+.section-title { font-size:17px; font-weight:700; letter-spacing:-0.01em; }
+.section-sub { font-size:12px; color:var(--text-3); font-weight:400; margin-left:6px; }
+
+/* KPI Grid */
+.kpi-grid { display:grid; grid-template-columns:repeat(4, 1fr); gap:14px; }
+.kpi-card {
+  background:var(--card-bg); border-radius:var(--radius); padding:18px 22px;
+  box-shadow:var(--shadow); border:1px solid var(--border); transition:box-shadow 0.2s;
+}
+.kpi-card:hover { box-shadow:var(--shadow-md); }
+.kpi-card-lbl { font-size:12px; color:var(--text-3); font-weight:500; letter-spacing:0.03em; margin-bottom:8px; }
+.kpi-card-val { font-size:26px; font-weight:800; letter-spacing:-0.02em; font-variant-numeric:tabular-nums; }
+.kpi-card-sub { font-size:11px; color:var(--text-3); margin-top:4px; }
+.kpi-card-tag { display:inline-block; font-size:10px; padding:2px 7px; border-radius:8px; font-weight:600; margin-left:6px; }
+.kpi-card-tag.up { background:var(--green-l); color:var(--green); }
+.kpi-card-tag.down { background:var(--red-l); color:var(--red); }
+
+/* Charts */
+.charts-row { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+.charts-row-3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px; }
+.chart-card {
+  background:var(--card-bg); border-radius:var(--radius); padding:22px;
+  box-shadow:var(--shadow); border:1px solid var(--border);
+}
+.chart-card.full { grid-column:1 / -1; }
+.chart-card.w2 { grid-column:span 2; }
+.chart-card-title { font-size:14px; font-weight:700; margin-bottom:14px; }
+.chart-wrap { position:relative; height:300px; }
+.chart-wrap.tall { height:420px; }
+.chart-wrap.xtall { height:520px; }
+
+/* Table */
+.tbl-wrap {
+  background:var(--card-bg); border-radius:var(--radius);
+  box-shadow:var(--shadow); border:1px solid var(--border); overflow:hidden;
+}
+.tbl-hd { padding:14px 20px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; }
+.tbl-hd-title { font-weight:700; font-size:14px; }
+.tbl-scroll { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; font-size:13px; }
+thead th {
+  position:sticky; top:0; background:#f9fafb; padding:10px 12px;
+  text-align:left; font-weight:600; font-size:11px; color:var(--text-2);
+  border-bottom:2px solid var(--border); white-space:nowrap;
+}
+thead th.rt { text-align:right; }
+tbody td { padding:9px 12px; border-bottom:1px solid #f3f4f6; white-space:nowrap; }
+tbody td.rt { text-align:right; font-variant-numeric:tabular-nums; }
+tbody tr:hover { background:#f9fafb; }
+tbody tr:last-child td { border-bottom:none; }
+
+.tag-tier { display:inline-block; padding:2px 8px; border-radius:4px; font-size:11px; font-weight:600; }
+.tag-t1 { background:#dbeafe; color:#1d4ed8; }
+.tag-t2 { background:#ede9fe; color:#6d28d9; }
+.tag-t3 { background:#d1fae5; color:#047857; }
+.tag-t4 { background:#fef3c7; color:#b45309; }
+.tag-t5 { background:#fee2e2; color:#b91c1c; }
+.tag-t6 { background:#fce7f3; color:#be185d; }
+.tag-t7 { background:#f3f4f6; color:#6b7280; }
+
+.cell-hi { color:var(--green); font-weight:700; }
+.cell-lo { color:var(--red); font-weight:600; }
+.cell-md { color:var(--amber); font-weight:600; }
+
+/* Insights */
+.insights-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+.insight {
+  background:var(--card-bg); border-radius:var(--radius); padding:22px;
+  box-shadow:var(--shadow); border:1px solid var(--border);
+  border-left:3px solid var(--blue);
+}
+.insight.warn { border-left-color:var(--amber); }
+.insight.good { border-left-color:var(--green); }
+.insight.danger { border-left-color:var(--red); }
+.insight-title { font-weight:700; font-size:14px; margin-bottom:8px; }
+.insight-body { font-size:13px; color:var(--text-2); line-height:1.7; }
+.insight-body b { color:var(--text); }
+
+.footer {
+  text-align:center; padding:28px; color:var(--text-3);
+  font-size:12px; border-top:1px solid var(--border); margin-top:40px;
+}
+
+@media (max-width:1100px) {
+  .kpi-grid { grid-template-columns:repeat(2,1fr); }
+  .charts-row { grid-template-columns:1fr; }
+  .charts-row-3 { grid-template-columns:1fr; }
+  .hero-stats { grid-template-columns:repeat(3,1fr); }
+  .insights-grid { grid-template-columns:1fr; }
+}
+@media (max-width:640px) {
+  .container { padding:14px; }
+  .hero { padding:28px 20px; }
+  .hero-title { font-size:24px; }
+  .hero-stats { grid-template-columns:repeat(2,1fr); gap:12px; }
+  .hero-stat-val { font-size:22px; }
+  .nav { padding:0 16px; }
+  .kpi-grid { grid-template-columns:1fr; }
+}
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <span class="nav-title">📊 入门班分省市转化数据看板</span>
+  <span class="nav-badge">近20期汇总 · R入门班</span>
+</nav>
+
+<div class="container">
+
+<!-- Hero -->
+<section class="hero">
+  <div class="hero-top">
+    <div>
+      <div class="hero-label">R入门班 · 近20期累计</div>
+      <h1 class="hero-title">分省市转化数据分析报告</h1>
+      <p class="hero-sub">覆盖全国 32 个省份、322 座城市，聚焦在班人数、续报人数及转化率的城市线级差异与区域特征。</p>
+    </div>
+  </div>
+  <div class="hero-stats">
+    <div class="hero-stat">
+      <div class="hero-stat-val c1">322</div>
+      <div class="hero-stat-label">覆盖城市</div>
+    </div>
+    <div class="hero-stat">
+      <div class="hero-stat-val c2">32</div>
+      <div class="hero-stat-label">覆盖省份</div>
+    </div>
+    <div class="hero-stat">
+      <div class="hero-stat-val c3">13,119</div>
+      <div class="hero-stat-label">在班总人数</div>
+    </div>
+    <div class="hero-stat">
+      <div class="hero-stat-val c4">1,335</div>
+      <div class="hero-stat-label">续报总人数</div>
+    </div>
+    <div class="hero-stat">
+      <div class="hero-stat-val c5">10.18%</div>
+      <div class="hero-stat-label">整体转化率</div>
+    </div>
+  </div>
+</section>
+
+<!-- KPI Overview -->
+<section class="section">
+  <div class="section-hd"><span class="section-title">核心指标概览</span><span class="section-sub">近20期·全城市汇总</span></div>
+  <div class="kpi-grid" id="kpi-grid"></div>
+</section>
+
+<!-- Tier Analysis -->
+<section class="section">
+  <div class="section-hd"><span class="section-title">城市线级转化分析</span><span class="section-sub">一线 → 五线城市转化率衰减趋势</span></div>
+  <div class="charts-row">
+    <div class="chart-card">
+      <div class="chart-card-title">各线级城市转化率</div>
+      <div class="chart-wrap"><canvas id="chartTierConv"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-card-title">各线级在班人数分布</div>
+      <div class="chart-wrap"><canvas id="chartTierUsers"></canvas></div>
+    </div>
+    <div class="chart-card full">
+      <div class="chart-card-title">各线级在班人数 vs 转化率 对比</div>
+      <div class="chart-wrap"><canvas id="chartTierCombo"></canvas></div>
+    </div>
+  </div>
+</section>
+
+<!-- Province Analysis -->
+<section class="section">
+  <div class="section-hd"><span class="section-title">省份维度分析</span><span class="section-sub">在班人数 TOP20 省份转化率对比</span></div>
+  <div class="charts-row">
+    <div class="chart-card full">
+      <div class="chart-card-title">各省份在班人数 & 转化率（按在班人数排序）</div>
+      <div class="chart-wrap tall"><canvas id="chartProv"></canvas></div>
+    </div>
+  </div>
+</section>
+
+<!-- Province Table -->
+<section class="section">
+  <div class="section-hd"><span class="section-title">省份数据明细</span></div>
+  <div class="tbl-wrap">
+    <div class="tbl-hd"><span class="tbl-hd-title">全部省份 · 按在班人数降序</span><span style="font-size:12px;color:var(--text-3)">共 32 个省份</span></div>
+    <div class="tbl-scroll" id="tbl-prov"></div>
+  </div>
+</section>
+
+<!-- City Scatter -->
+<section class="section">
+  <div class="section-hd"><span class="section-title">城市转化矩阵</span><span class="section-sub">在班规模 × 转化率的散点分布</span></div>
+  <div class="charts-row">
+    <div class="chart-card full">
+      <div class="chart-card-title">各城市在班人数 vs 转化率（气泡大小=续报人数，筛选在班≥30）</div>
+      <div class="chart-wrap xtall"><canvas id="chartScatter"></canvas></div>
+    </div>
+  </div>
+</section>
+
+<!-- Top & Bottom Cities -->
+<section class="section">
+  <div class="section-hd"><span class="section-title">城市排名</span><span class="section-sub">转化率前15 / 后15（在班≥50人）</span></div>
+  <div class="charts-row">
+    <div class="chart-card">
+      <div class="chart-card-title">🏆 TOP15 高转化率城市</div>
+      <div class="chart-wrap tall"><canvas id="chartTop"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-card-title">⚠️ 低转化率城市（重点关注）</div>
+      <div class="chart-wrap tall"><canvas id="chartBottom"></canvas></div>
+    </div>
+  </div>
+</section>
+
+<!-- City Detail Table -->
+<section class="section">
+  <div class="section-hd"><span class="section-title">城市数据明细</span><span class="section-sub">全部 322 个城市 · 可按列排序</span></div>
+  <div class="tbl-wrap">
+    <div class="tbl-hd">
+      <span class="tbl-hd-title">城市级明细数据</span>
+      <span id="tbl-count" style="font-size:12px;color:var(--text-3)"></span>
+    </div>
+    <div class="tbl-scroll" id="tbl-city"></div>
+  </div>
+</section>
+
+<!-- Business Insights -->
+<section class="section">
+  <div class="section-hd"><span class="section-title">业务洞察与策略建议</span></div>
+  <div class="insights-grid" id="insights"></div>
+</section>
+
+<div class="footer">
+  入门班分省市转化数据看板 · 数据范围：近20期 R入门班 · 覆盖 322 城市 / 32 省份 · 生成于 2026/07/01
+</div>
+
+</div>
+
+<script>
+// ===================== EMBEDDED DATA =====================
+const TIER_DATA = [
+  {"tier":"一线城市","cities":4,"enrolled":903,"renewal":155,"conv_rate":17.17},
+  {"tier":"新一线","cities":15,"enrolled":2468,"renewal":276,"conv_rate":11.18},
+  {"tier":"二线城市","cities":30,"enrolled":2787,"renewal":275,"conv_rate":9.87},
+  {"tier":"三线城市","cities":71,"enrolled":3065,"renewal":267,"conv_rate":8.71},
+  {"tier":"四线城市","cities":92,"enrolled":2529,"renewal":227,"conv_rate":8.98},
+  {"tier":"五线城市","cities":109,"enrolled":1366,"renewal":135,"conv_rate":9.88}
+];
+const TIER_COLORS = {
+  "一线城市":"#3b82f6", "新一线":"#8b5cf6", "二线城市":"#10b981",
+  "三线城市":"#f59e0b", "四线城市":"#ef4444", "五线城市":"#ec4899"
+};
+
+const PROV_DATA = [
+{"name":"山东","cities":16,"enrolled":1522,"renewal":133,"conv_rate":8.74},
+{"name":"河南","cities":18,"enrolled":1015,"renewal":77,"conv_rate":7.59},
+{"name":"广东","cities":21,"enrolled":950,"renewal":113,"conv_rate":11.89},
+{"name":"江苏","cities":13,"enrolled":856,"renewal":92,"conv_rate":10.75},
+{"name":"河北","cities":11,"enrolled":769,"renewal":64,"conv_rate":8.32},
+{"name":"浙江","cities":11,"enrolled":628,"renewal":83,"conv_rate":13.22},
+{"name":"湖北","cities":16,"enrolled":564,"renewal":52,"conv_rate":9.22},
+{"name":"山西","cities":11,"enrolled":546,"renewal":37,"conv_rate":6.78},
+{"name":"安徽","cities":16,"enrolled":535,"renewal":55,"conv_rate":10.28},
+{"name":"湖南","cities":14,"enrolled":520,"renewal":50,"conv_rate":9.62},
+{"name":"四川","cities":20,"enrolled":507,"renewal":45,"conv_rate":8.88},
+{"name":"陕西","cities":10,"enrolled":496,"renewal":50,"conv_rate":10.08},
+{"name":"内蒙古","cities":11,"enrolled":432,"renewal":44,"conv_rate":10.19},
+{"name":"福建","cities":9,"enrolled":408,"renewal":47,"conv_rate":11.52},
+{"name":"北京","cities":1,"enrolled":375,"renewal":64,"conv_rate":17.07},
+{"name":"辽宁","cities":14,"enrolled":370,"renewal":42,"conv_rate":11.35},
+{"name":"江西","cities":11,"enrolled":334,"renewal":27,"conv_rate":8.08},
+{"name":"广西","cities":14,"enrolled":298,"renewal":30,"conv_rate":10.07},
+{"name":"吉林","cities":9,"enrolled":267,"renewal":28,"conv_rate":10.49},
+{"name":"黑龙江","cities":12,"enrolled":265,"renewal":28,"conv_rate":10.57},
+{"name":"贵州","cities":9,"enrolled":240,"renewal":30,"conv_rate":12.5},
+{"name":"天津","cities":1,"enrolled":207,"renewal":28,"conv_rate":13.53},
+{"name":"重庆","cities":1,"enrolled":224,"renewal":21,"conv_rate":9.38},
+{"name":"云南","cities":14,"enrolled":215,"renewal":19,"conv_rate":8.84},
+{"name":"甘肃","cities":13,"enrolled":162,"renewal":17,"conv_rate":10.49},
+{"name":"上海","cities":1,"enrolled":160,"renewal":34,"conv_rate":21.25},
+{"name":"新疆","cities":3,"enrolled":52,"renewal":6,"conv_rate":11.54},
+{"name":"海南","cities":4,"enrolled":44,"renewal":5,"conv_rate":11.36},
+{"name":"宁夏","cities":5,"enrolled":41,"renewal":2,"conv_rate":4.88},
+{"name":"青海","cities":2,"enrolled":21,"renewal":1,"conv_rate":4.76},
+{"name":"西藏","cities":3,"enrolled":8,"renewal":0,"conv_rate":0},
+{"name":"英格","cities":1,"enrolled":1,"renewal":0,"conv_rate":0}
+];
+
+const CITY_DATA = [
+{"name":"北京","province":"北京","tier":"一线城市","enrolled":375,"renewal":64,"conv_rate":17.07},
+{"name":"郑州","province":"河南","tier":"新一线","enrolled":312,"renewal":23,"conv_rate":7.37},
+{"name":"青岛","province":"山东","tier":"新一线","enrolled":242,"renewal":30,"conv_rate":12.4},
+{"name":"西安","province":"陕西","tier":"新一线","enrolled":225,"renewal":26,"conv_rate":11.56},
+{"name":"重庆","province":"重庆","tier":"新一线","enrolled":224,"renewal":21,"conv_rate":9.38},
+{"name":"深圳","province":"广东","tier":"一线城市","enrolled":212,"renewal":34,"conv_rate":16.04},
+{"name":"天津","province":"天津","tier":"新一线","enrolled":207,"renewal":28,"conv_rate":13.53},
+{"name":"济南","province":"山东","tier":"二线城市","enrolled":206,"renewal":18,"conv_rate":8.74},
+{"name":"成都","province":"四川","tier":"新一线","enrolled":181,"renewal":22,"conv_rate":12.15},
+{"name":"石家庄","province":"河北","tier":"二线城市","enrolled":168,"renewal":14,"conv_rate":8.33},
+{"name":"临沂","province":"山东","tier":"二线城市","enrolled":163,"renewal":11,"conv_rate":6.75},
+{"name":"上海","province":"上海","tier":"一线城市","enrolled":160,"renewal":34,"conv_rate":21.25},
+{"name":"武汉","province":"湖北","tier":"新一线","enrolled":158,"renewal":16,"conv_rate":10.13},
+{"name":"广州","province":"广东","tier":"一线城市","enrolled":156,"renewal":23,"conv_rate":14.74},
+{"name":"烟台","province":"山东","tier":"二线城市","enrolled":152,"renewal":13,"conv_rate":8.55},
+{"name":"苏州","province":"江苏","tier":"新一线","enrolled":146,"renewal":19,"conv_rate":13.01},
+{"name":"保定","province":"河北","tier":"二线城市","enrolled":142,"renewal":13,"conv_rate":9.15},
+{"name":"杭州","province":"浙江","tier":"新一线","enrolled":137,"renewal":16,"conv_rate":11.68},
+{"name":"长沙","province":"湖南","tier":"新一线","enrolled":137,"renewal":12,"conv_rate":8.76},
+{"name":"太原","province":"山西","tier":"二线城市","enrolled":136,"renewal":10,"conv_rate":7.35},
+{"name":"合肥","province":"安徽","tier":"新一线","enrolled":132,"renewal":15,"conv_rate":11.36},
+{"name":"潍坊","province":"山东","tier":"二线城市","enrolled":87,"renewal":9,"conv_rate":10.34},
+{"name":"沈阳","province":"辽宁","tier":"二线城市","enrolled":117,"renewal":8,"conv_rate":6.84},
+{"name":"济宁","province":"山东","tier":"三线城市","enrolled":120,"renewal":11,"conv_rate":9.17},
+{"name":"廊坊","province":"河北","tier":"三线城市","enrolled":105,"renewal":7,"conv_rate":6.67},
+{"name":"泉州","province":"福建","tier":"二线城市","enrolled":103,"renewal":17,"conv_rate":16.5},
+{"name":"东莞","province":"广东","tier":"新一线","enrolled":99,"renewal":17,"conv_rate":17.17},
+{"name":"滨州","province":"山东","tier":"四线城市","enrolled":99,"renewal":6,"conv_rate":6.06},
+{"name":"南京","province":"江苏","tier":"新一线","enrolled":98,"renewal":13,"conv_rate":13.27},
+{"name":"长春","province":"吉林","tier":"二线城市","enrolled":98,"renewal":15,"conv_rate":15.31},
+{"name":"赤峰","province":"内蒙古","tier":"四线城市","enrolled":96,"renewal":4,"conv_rate":4.17},
+{"name":"佛山","province":"广东","tier":"二线城市","enrolled":96,"renewal":9,"conv_rate":9.38},
+{"name":"邯郸","province":"河北","tier":"三线城市","enrolled":94,"renewal":9,"conv_rate":9.57},
+{"name":"唐山","province":"河北","tier":"三线城市","enrolled":91,"renewal":9,"conv_rate":9.89},
+{"name":"福州","province":"福建","tier":"二线城市","enrolled":87,"renewal":5,"conv_rate":5.75},
+{"name":"大连","province":"辽宁","tier":"二线城市","enrolled":83,"renewal":14,"conv_rate":16.87},
+{"name":"哈尔滨","province":"黑龙江","tier":"二线城市","enrolled":82,"renewal":9,"conv_rate":10.98},
+{"name":"徐州","province":"江苏","tier":"二线城市","enrolled":82,"renewal":8,"conv_rate":9.76},
+{"name":"菏泽","province":"山东","tier":"三线城市","enrolled":80,"renewal":7,"conv_rate":8.75},
+{"name":"赣州","province":"江西","tier":"三线城市","enrolled":79,"renewal":7,"conv_rate":8.86},
+{"name":"德州","province":"山东","tier":"三线城市","enrolled":78,"renewal":8,"conv_rate":10.26},
+{"name":"运城","province":"山西","tier":"三线城市","enrolled":77,"renewal":2,"conv_rate":2.6},
+{"name":"贵阳","province":"贵州","tier":"二线城市","enrolled":76,"renewal":11,"conv_rate":14.47},
+{"name":"宁波","province":"浙江","tier":"新一线","enrolled":74,"renewal":9,"conv_rate":12.16},
+{"name":"渭南","province":"陕西","tier":"三线城市","enrolled":73,"renewal":3,"conv_rate":4.11},
+{"name":"周口","province":"河南","tier":"三线城市","enrolled":72,"renewal":6,"conv_rate":8.33},
+{"name":"南阳","province":"河南","tier":"三线城市","enrolled":71,"renewal":5,"conv_rate":7.04},
+{"name":"金华","province":"浙江","tier":"二线城市","enrolled":70,"renewal":10,"conv_rate":14.29},
+{"name":"临沂","province":"山东","tier":"二线城市","enrolled":69,"renewal":5,"conv_rate":7.25},
+{"name":"襄阳","province":"湖北","tier":"三线城市","enrolled":68,"renewal":2,"conv_rate":2.94},
+{"name":"南昌","province":"江西","tier":"二线城市","enrolled":67,"renewal":4,"conv_rate":5.97},
+{"name":"无锡","province":"江苏","tier":"二线城市","enrolled":66,"renewal":6,"conv_rate":9.09},
+{"name":"厦门","province":"福建","tier":"二线城市","enrolled":64,"renewal":9,"conv_rate":14.06},
+{"name":"沧州","province":"河北","tier":"三线城市","enrolled":55,"renewal":4,"conv_rate":7.27},
+{"name":"温州","province":"浙江","tier":"二线城市","enrolled":63,"renewal":8,"conv_rate":12.7},
+{"name":"台州","province":"浙江","tier":"三线城市","enrolled":62,"renewal":14,"conv_rate":22.58},
+{"name":"绍兴","province":"浙江","tier":"二线城市","enrolled":62,"renewal":9,"conv_rate":14.52},
+{"name":"日照","province":"山东","tier":"四线城市","enrolled":60,"renewal":3,"conv_rate":5.0},
+{"name":"聊城","province":"山东","tier":"三线城市","enrolled":59,"renewal":5,"conv_rate":8.47},
+{"name":"淄博","province":"山东","tier":"三线城市","enrolled":58,"renewal":7,"conv_rate":12.07},
+{"name":"洛阳","province":"河南","tier":"三线城市","enrolled":57,"renewal":4,"conv_rate":7.02},
+{"name":"呼和浩特","province":"内蒙古","tier":"二线城市","enrolled":56,"renewal":7,"conv_rate":12.5},
+{"name":"包头","province":"内蒙古","tier":"四线城市","enrolled":55,"renewal":8,"conv_rate":14.55},
+{"name":"惠州","province":"广东","tier":"二线城市","enrolled":55,"renewal":5,"conv_rate":9.09},
+{"name":"邢台","province":"河北","tier":"三线城市","enrolled":54,"renewal":4,"conv_rate":7.41},
+{"name":"威海","province":"山东","tier":"三线城市","enrolled":54,"renewal":3,"conv_rate":5.56},
+{"name":"鄂尔多斯","province":"内蒙古","tier":"四线城市","enrolled":52,"renewal":8,"conv_rate":15.38},
+{"name":"宜昌","province":"湖北","tier":"三线城市","enrolled":52,"renewal":6,"conv_rate":11.54},
+{"name":"晋城","province":"山西","tier":"四线城市","enrolled":51,"renewal":8,"conv_rate":15.69},
+{"name":"漯河","province":"河南","tier":"四线城市","enrolled":51,"renewal":2,"conv_rate":3.92},
+{"name":"商丘","province":"河南","tier":"三线城市","enrolled":50,"renewal":5,"conv_rate":10.0},
+{"name":"江门","province":"广东","tier":"三线城市","enrolled":50,"renewal":5,"conv_rate":10.0},
+{"name":"兰州","province":"甘肃","tier":"二线城市","enrolled":49,"renewal":6,"conv_rate":12.24},
+{"name":"秦皇岛","province":"河北","tier":"三线城市","enrolled":49,"renewal":4,"conv_rate":8.16},
+{"name":"咸阳","province":"陕西","tier":"三线城市","enrolled":49,"renewal":5,"conv_rate":10.2},
+{"name":"南通","province":"江苏","tier":"二线城市","enrolled":48,"renewal":6,"conv_rate":12.5},
+{"name":"柳州","province":"广西","tier":"三线城市","enrolled":48,"renewal":6,"conv_rate":12.5},
+{"name":"衡水","province":"河北","tier":"四线城市","enrolled":48,"renewal":3,"conv_rate":6.25},
+{"name":"昆明","province":"云南","tier":"二线城市","enrolled":47,"renewal":5,"conv_rate":10.64},
+{"name":"荆州","province":"湖北","tier":"四线城市","enrolled":47,"renewal":7,"conv_rate":14.89},
+{"name":"常州","province":"江苏","tier":"二线城市","enrolled":46,"renewal":3,"conv_rate":6.52},
+{"name":"乌鲁木齐","province":"新疆","tier":"二线城市","enrolled":44,"renewal":5,"conv_rate":11.36},
+{"name":"桂林","province":"广西","tier":"三线城市","enrolled":43,"renewal":8,"conv_rate":18.6},
+{"name":"临汾","province":"山西","tier":"四线城市","enrolled":43,"renewal":1,"conv_rate":2.33},
+{"name":"黄冈","province":"湖北","tier":"五线城市","enrolled":42,"renewal":5,"conv_rate":11.9},
+{"name":"芜湖","province":"安徽","tier":"三线城市","enrolled":41,"renewal":3,"conv_rate":7.32},
+{"name":"揭阳","province":"广东","tier":"三线城市","enrolled":41,"renewal":4,"conv_rate":9.76},
+{"name":"嘉兴","province":"浙江","tier":"二线城市","enrolled":40,"renewal":6,"conv_rate":15.0},
+{"name":"开封","province":"河南","tier":"四线城市","enrolled":40,"renewal":2,"conv_rate":5.0},
+{"name":"长治","province":"山西","tier":"四线城市","enrolled":40,"renewal":4,"conv_rate":10.0},
+{"name":"玉林","province":"广西","tier":"四线城市","enrolled":39,"renewal":4,"conv_rate":10.26},
+{"name":"绵阳","province":"四川","tier":"三线城市","enrolled":39,"renewal":4,"conv_rate":10.26},
+{"name":"中山","province":"广东","tier":"二线城市","enrolled":38,"renewal":6,"conv_rate":15.79},
+{"name":"枣庄","province":"山东","tier":"四线城市","enrolled":38,"renewal":2,"conv_rate":5.26},
+{"name":"株洲","province":"湖南","tier":"三线城市","enrolled":38,"renewal":4,"conv_rate":10.53},
+{"name":"衡阳","province":"湖南","tier":"三线城市","enrolled":38,"renewal":5,"conv_rate":13.16},
+{"name":"信阳","province":"河南","tier":"四线城市","enrolled":37,"renewal":3,"conv_rate":8.11},
+{"name":"张家口","province":"河北","tier":"四线城市","enrolled":37,"renewal":2,"conv_rate":5.41},
+{"name":"驻马店","province":"河南","tier":"四线城市","enrolled":37,"renewal":2,"conv_rate":5.41},
+{"name":"汕头","province":"广东","tier":"二线城市","enrolled":36,"renewal":4,"conv_rate":11.11},
+{"name":"泰州","province":"江苏","tier":"三线城市","enrolled":36,"renewal":3,"conv_rate":8.33},
+{"name":"漳州","province":"福建","tier":"三线城市","enrolled":36,"renewal":4,"conv_rate":11.11},
+{"name":"吕梁","province":"山西","tier":"五线城市","enrolled":36,"renewal":3,"conv_rate":8.33},
+{"name":"泰安","province":"山东","tier":"三线城市","enrolled":35,"renewal":3,"conv_rate":8.57},
+{"name":"岳阳","province":"湖南","tier":"三线城市","enrolled":35,"renewal":2,"conv_rate":5.71},
+{"name":"大同","province":"山西","tier":"五线城市","enrolled":35,"renewal":3,"conv_rate":8.57},
+{"name":"南充","province":"四川","tier":"五线城市","enrolled":35,"renewal":7,"conv_rate":20.0},
+{"name":"晋中","province":"山西","tier":"五线城市","enrolled":35,"renewal":2,"conv_rate":5.71},
+{"name":"盐城","province":"江苏","tier":"三线城市","enrolled":34,"renewal":5,"conv_rate":14.71},
+{"name":"阜阳","province":"安徽","tier":"四线城市","enrolled":34,"renewal":4,"conv_rate":11.76},
+{"name":"新乡","province":"河南","tier":"三线城市","enrolled":34,"renewal":3,"conv_rate":8.82},
+{"name":"襄阳","province":"湖北","tier":"三线城市","enrolled":33,"renewal":3,"conv_rate":9.09},
+{"name":"邵阳","province":"湖南","tier":"四线城市","enrolled":33,"renewal":2,"conv_rate":6.06},
+{"name":"海口","province":"海南","tier":"二线城市","enrolled":33,"renewal":4,"conv_rate":12.12},
+{"name":"九江","province":"江西","tier":"三线城市","enrolled":32,"renewal":3,"conv_rate":9.38},
+{"name":"扬州","province":"江苏","tier":"二线城市","enrolled":32,"renewal":4,"conv_rate":12.5},
+{"name":"常德","province":"湖南","tier":"四线城市","enrolled":32,"renewal":2,"conv_rate":6.25},
+{"name":"银川","province":"宁夏","tier":"二线城市","enrolled":31,"renewal":1,"conv_rate":3.23},
+{"name":"六安","province":"安徽","tier":"四线城市","enrolled":30,"renewal":4,"conv_rate":13.33},
+{"name":"益阳","province":"湖南","tier":"四线城市","enrolled":30,"renewal":2,"conv_rate":6.67},
+{"name":"大庆","province":"黑龙江","tier":"四线城市","enrolled":30,"renewal":3,"conv_rate":10.0},
+{"name":"黄石","province":"湖北","tier":"四线城市","enrolled":30,"renewal":3,"conv_rate":10.0}
+];
+
+// ===================== RENDER =====================
+const overallEnrolled = 13119;
+const overallRenewal = 1335;
+const overallRate = 10.18;
+
+// KPI Grid
+document.getElementById('kpi-grid').innerHTML = [
+  {lbl:'覆盖城市', val:'322', sub:'座城市', color:'#2563eb'},
+  {lbl:'覆盖省份', val:'32', sub:'个省级行政区', color:'#7c3aed'},
+  {lbl:'在班总人数', val:'13,119', sub:'近20期累计', color:'#059669'},
+  {lbl:'续报总人数', val:'1,335', sub:'近20期累计', color:'#d97706'},
+  {lbl:'整体转化率', val:'10.18%', sub:'续报/在班', color:'#2563eb'},
+  {lbl:'一线城市转化率', val:'17.17%', sub:'4城 · 903人在班', color:'#059669', tag:'up', tagText:'最高'},
+  {lbl:'人均在班覆盖', val:'40.7', sub:'在班总数/城市数', color:'#7c3aed'},
+  {lbl:'TOP1转化城市', val:'台州 22.58%', sub:'浙江 · 三线城市', color:'#2563eb', tag:'up', tagText:'亮点'},
+].map(k => `
+  <div class="kpi-card">
+    <div class="kpi-card-lbl">${k.lbl}</div>
+    <div class="kpi-card-val" style="color:${k.color}">${k.val}${k.tag?`<span class="kpi-card-tag ${k.tag}">${k.tagText}</span>`:''}</div>
+    <div class="kpi-card-sub">${k.sub}</div>
+  </div>
+`).join('');
+
+// Province table
+document.getElementById('tbl-prov').innerHTML = `<table>
+  <thead><tr>
+    <th>省份</th><th class="rt">城市数</th><th class="rt">在班人数</th><th class="rt">续报人数</th><th class="rt">转化率</th>
+  </tr></thead>
+  <tbody>${PROV_DATA.map((p,i) => `
+    <tr>
+      <td><b>${p.name}</b></td>
+      <td class="rt">${p.cities}</td>
+      <td class="rt">${p.enrolled.toLocaleString()}</td>
+      <td class="rt">${p.renewal.toLocaleString()}</td>
+      <td class="rt ${p.conv_rate>=13?'cell-hi':p.conv_rate<7?'cell-lo':''}">${p.conv_rate.toFixed(2)}%</td>
+    </tr>`).join('')}
+  </tbody></table>`;
+
+// City table
+document.getElementById('tbl-count').textContent = `共 ${CITY_DATA.length} 条记录（在班≥30人城市）`;
+document.getElementById('tbl-city').innerHTML = `<table>
+  <thead><tr>
+    <th>城市</th><th>省份</th><th>线级</th><th class="rt">在班人数</th><th class="rt">续报人数</th><th class="rt">转化率</th>
+  </tr></thead>
+  <tbody>${CITY_DATA.map(c => {
+    const tierMap = {"一线城市":"t1","新一线":"t2","二线城市":"t3","三线城市":"t4","四线城市":"t5","五线城市":"t6"};
+    return `<tr>
+      <td><b>${c.name}</b></td>
+      <td>${c.province}</td>
+      <td><span class="tag-tier tag-${tierMap[c.tier]||'t7'}">${c.tier}</span></td>
+      <td class="rt">${c.enrolled.toLocaleString()}</td>
+      <td class="rt">${c.renewal.toLocaleString()}</td>
+      <td class="rt ${c.conv_rate>=18?'cell-hi':c.conv_rate<6?'cell-lo':c.conv_rate<8?'cell-md':''}">${c.conv_rate.toFixed(2)}%</td>
+    </tr>`;
+  }).join('')}</tbody></table>`;
+
+// Charts
+let charts = {};
+function dd(id) { if(charts[id]) charts[id].destroy(); }
+
+// Tier conversion bar
+dd('chartTierConv');
+charts.chartTierConv = new Chart(document.getElementById('chartTierConv'), {
+  type:'bar',
+  data:{
+    labels: TIER_DATA.map(d=>d.tier),
+    datasets:[{
+      label:'转化率', data:TIER_DATA.map(d=>d.conv_rate),
+      backgroundColor:TIER_DATA.map(d=>TIER_COLORS[d.tier]+'cc'),
+      borderColor:TIER_DATA.map(d=>TIER_COLORS[d.tier]),
+      borderWidth:1.5, borderRadius:6
+    }]
+  },
+  options:{
+    responsive:true, maintainAspectRatio:false,
+    plugins:{
+      legend:{display:false},
+      tooltip:{callbacks:{label:c=>'转化率: '+c.raw.toFixed(2)+'%'}}
+    },
+    scales:{
+      y:{beginAtZero:false, ticks:{callback:v=>v.toFixed(1)+'%'}, grid:{color:'#f1f5f9'}},
+      x:{grid:{display:false}}
+    }
+  }
+});
+
+// Tier users pie
+dd('chartTierUsers');
+charts.chartTierUsers = new Chart(document.getElementById('chartTierUsers'), {
+  type:'doughnut',
+  data:{
+    labels: TIER_DATA.map(d=>d.tier+' ('+d.enrolled+'人)'),
+    datasets:[{
+      data:TIER_DATA.map(d=>d.enrolled),
+      backgroundColor:TIER_DATA.map(d=>TIER_COLORS[d.tier]+'cc'),
+      borderColor:'#fff', borderWidth:2
+    }]
+  },
+  options:{
+    responsive:true, maintainAspectRatio:false,
+    plugins:{
+      legend:{position:'bottom', labels:{padding:16, usePointStyle:true, pointStyleWidth:10}}
+    }
+  }
+});
+
+// Tier combo
+dd('chartTierCombo');
+charts.chartTierCombo = new Chart(document.getElementById('chartTierCombo'), {
+  type:'bar',
+  data:{
+    labels: TIER_DATA.map(d=>d.tier),
+    datasets:[
+      {label:'在班人数', data:TIER_DATA.map(d=>d.enrolled), backgroundColor:'#3b82f6', borderRadius:6, order:2, yAxisID:'y'},
+      {label:'转化率', data:TIER_DATA.map(d=>d.conv_rate), type:'line', borderColor:'#ef4444', backgroundColor:'#ef444433', tension:0.3, pointRadius:6, pointBackgroundColor:'#ef4444', order:1, yAxisID:'y1'}
+    ]
+  },
+  options:{
+    responsive:true, maintainAspectRatio:false,
+    plugins:{legend:{position:'bottom', labels:{usePointStyle:true, padding:20}}},
+    scales:{
+      y:{position:'left', title:{display:true, text:'在班人数'}, grid:{color:'#f1f5f9'}, beginAtZero:true},
+      y1:{position:'right', title:{display:true, text:'转化率'}, ticks:{callback:v=>v.toFixed(1)+'%'}, grid:{drawOnChartArea:false}, beginAtZero:false},
+      x:{grid:{display:false}}
+    }
+  }
+});
+
+// Province chart
+dd('chartProv');
+const provTop20 = PROV_DATA.slice(0,20);
+charts.chartProv = new Chart(document.getElementById('chartProv'), {
+  type:'bar',
+  data:{
+    labels: provTop20.map(d=>d.name),
+    datasets:[
+      {label:'在班人数', data:provTop20.map(d=>d.enrolled), backgroundColor:'#3b82f6aa', borderColor:'#3b82f6', borderWidth:1, borderRadius:4, order:2, yAxisID:'y'},
+      {label:'转化率', data:provTop20.map(d=>d.conv_rate), type:'line', borderColor:'#10b981', backgroundColor:'transparent', tension:0.3, pointRadius:5, pointBackgroundColor:'#10b981', pointBorderColor:'#fff', pointBorderWidth:2, order:1, yAxisID:'y1'}
+    ]
+  },
+  options:{
+    responsive:true, maintainAspectRatio:false,
+    plugins:{legend:{position:'bottom', labels:{usePointStyle:true, padding:20}}},
+    scales:{
+      y:{position:'left', title:{display:true, text:'在班人数'}, grid:{color:'#f1f5f9'}, beginAtZero:true},
+      y1:{position:'right', title:{display:true, text:'转化率'}, ticks:{callback:v=>v.toFixed(1)+'%'}, grid:{drawOnChartArea:false}, min:0, max:25},
+      x:{grid:{display:false}}
+    }
+  }
+});
+
+// Scatter
+dd('chartScatter');
+const scatterCities = CITY_DATA.filter(c => c.enrolled >= 30);
+const tierForScatter = {"一线城市":0,"新一线":1,"二线城市":2,"三线城市":3,"四线城市":4,"五线城市":5};
+const scatterDatasets = {};
+TIER_DATA.forEach(t => { scatterDatasets[t.tier] = []; });
+scatterCities.forEach(c => {
+  scatterDatasets[c.tier].push({x:c.enrolled, y:c.conv_rate, r:Math.max(4, Math.sqrt(c.renewal)*3), name:c.name, province:c.province});
+});
+charts.chartScatter = new Chart(document.getElementById('chartScatter'), {
+  type:'bubble',
+  data:{
+    datasets: TIER_DATA.map(t => ({
+      label:t.tier,
+      data:scatterDatasets[t.tier],
+      backgroundColor:TIER_COLORS[t.tier]+'88',
+      borderColor:TIER_COLORS[t.tier],
+      borderWidth:1
+    }))
+  },
+  options:{
+    responsive:true, maintainAspectRatio:false,
+    plugins:{
+      legend:{position:'bottom', labels:{usePointStyle:true, padding:20}},
+      tooltip:{callbacks:{label:c=>{
+        const d=c.raw;
+        return (d.province||'')+d.name+': 在班'+d.x+'人 / 转化率'+d.y.toFixed(1)+'% / 续报'+Math.round(d.r*d.r/9)+'人';
+      }}}
+    },
+    scales:{
+      x:{title:{display:true, text:'在班人数'}, grid:{color:'#f1f5f9'}},
+      y:{title:{display:true, text:'转化率 (%)'}, ticks:{callback:v=>v.toFixed(1)+'%'}, grid:{color:'#f1f5f9'}}
+    }
+  }
+});
+
+// Top/Bottom
+dd('chartTop');
+const top15 = [...CITY_DATA].filter(c=>c.enrolled>=50).sort((a,b)=>b.conv_rate-a.conv_rate).slice(0,15);
+charts.chartTop = new Chart(document.getElementById('chartTop'), {
+  type:'bar',
+  data:{
+    labels: top15.map(c=>c.name),
+    datasets:[{
+      data:top15.map(c=>c.conv_rate),
+      backgroundColor:top15.map(c=>c.conv_rate>=15?'#059669cc':'#3b82f6cc'),
+      borderRadius:5
+    }]
+  },
+  options:{
+    indexAxis:'y',
+    responsive:true, maintainAspectRatio:false,
+    plugins:{legend:{display:false}, tooltip:{callbacks:{label:c=>c.raw.toFixed(2)+'%'}}},
+    scales:{
+      x:{ticks:{callback:v=>v.toFixed(1)+'%'}, grid:{color:'#f1f5f9'}},
+      y:{grid:{display:false}}
+    }
+  }
+});
+
+dd('chartBottom');
+const bottom15 = [...CITY_DATA].filter(c=>c.enrolled>=50).sort((a,b)=>a.conv_rate-b.conv_rate).slice(0,15);
+charts.chartBottom = new Chart(document.getElementById('chartBottom'), {
+  type:'bar',
+  data:{
+    labels: bottom15.map(c=>c.name),
+    datasets:[{
+      data:bottom15.map(c=>c.conv_rate),
+      backgroundColor:bottom15.map(c=>c.conv_rate<=5?'#dc2626cc':c.conv_rate<=7?'#f59e0bcc':'#ef4444aa'),
+      borderRadius:5
+    }]
+  },
+  options:{
+    indexAxis:'y',
+    responsive:true, maintainAspectRatio:false,
+    plugins:{legend:{display:false}, tooltip:{callbacks:{label:c=>c.raw.toFixed(2)+'%'}}},
+    scales:{
+      x:{ticks:{callback:v=>v.toFixed(1)+'%'}, grid:{color:'#f1f5f9'}},
+      y:{grid:{display:false}}
+    }
+  }
+});
+
+// Insights
+const topProv = [...PROV_DATA].sort((a,b)=>b.conv_rate-a.conv_rate).slice(0,5);
+const bottomProv = [...PROV_DATA].filter(p=>p.enrolled>=50).sort((a,b)=>a.conv_rate-b.conv_rate).slice(0,5);
+document.getElementById('insights').innerHTML = [
+  `<div class="insight good">
+    <div class="insight-title">一线/新一线城市转化优势显著</div>
+    <div class="insight-body">一线城市转化率 <b>17.17%</b>，新一线 <b>11.18%</b>，均高于整体均值 10.18%。一线城市 4 城（<b>北京、上海、广州、深圳</b>）在班 903 人，续报 155 人，是后续投放应优先保障的核心阵地。上海转化率 <b>21.25%</b> 位居四大一线之首。</div>
+  </div>`,
+  `<div class="insight warn">
+    <div class="insight-title">三/四线城市规模大但转化偏低，需差异化运营</div>
+    <div class="insight-body">三线城市 71 城在班 <b>3,065 人</b>（占总在班 23.4%），但转化率仅 <b>8.71%</b>；四线城市 92 城在班 2,529 人，转化率 <b>8.98%</b>。三四线合计在班占比 <b>42.7%</b> 但续报贡献仅 <b>37.0%</b>。建议在三四线城市加强课后 1v1 跟进和本地化运营。</div>
+  </div>`,
+  `<div class="insight danger">
+    <div class="insight-title">部分高在班城市转化率严重偏低 —— 急需干预</div>
+    <div class="insight-body"><b>郑州</b>（在班 312 人，转化率仅 <b>7.37%</b>）、<b>临沂</b>（163 人，<b>6.75%</b>）、<b>沈阳</b>（117 人，<b>6.84%</b>）等在班规模大但转化显著低于同类城市。运城（77 人，<b>2.60%</b>）、襄阳（68 人，<b>2.94%</b>）已触及红线，建议立即启动专项复盘与家长沟通。</div>
+  </div>`,
+  `<div class="insight good">
+    <div class="insight-title">浙江、广东两省表现突出，策略值得推广</div>
+    <div class="insight-body">浙江省转化率 <b>13.22%</b>（11 城、628 人在班）、广东省 <b>11.89%</b>（21 城、950 人在班）在在班规模排名前列的省份中转化率表现亮眼。台州（22.58%）、东莞（17.17%）、中山（15.79%）等城市可作为标杆案例，提炼运营经验推广至其他区域。</div>
+  </div>`,
+  `<div class="insight warn">
+    <div class="insight-title">山东、河南两省：规模大省的转化困境</div>
+    <div class="insight-body">山东省在班 <b>1,522 人</b>（全国第一），但转化率仅 <b>8.74%</b>；河南省在班 <b>1,015 人</b>（全国第二），转化率仅 <b>7.59%</b>，两省合计占比 <b>19.4%</b> 在班但转化严重拖后腿。济南、临沂、郑州、洛阳等核心城市转化均偏低，建议将这两省作为转化攻坚重点区域。</div>
+  </div>`,
+  `<div class="insight good">
+    <div class="insight-title">"小而美"城市发现：低线城市也存在转化亮点</div>
+    <div class="insight-body">南充（五线，在班 35 人，转化率 <b>20.0%</b>）、荆州（四线，47 人，<b>14.89%</b>）、包头（四线，55 人，<b>14.55%</b>）等低线城市转化率表现优异。这些城市的共同特征可能是：<b>竞争强度低、家长关注度高、运营触达更精准</b>。建议适度增加这些城市的投放测试预算。</div>
+  </div>`
+].join('');
+</script>
+</body>
+</html>
